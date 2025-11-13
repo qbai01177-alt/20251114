@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>滑出式選單封面</title>
+    <!-- 引入 p5.js 函式庫 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- 引入俏皮風格的 Google Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- 引入 Baloo 2 (用於內文) 和 ZCOOL KuaiLe (用於標題) -->
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+    <style>        
+        /* 基本樣式重設 */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            background-color: #f4f4f4;
+            background-color: #f0f4f0; /* 柔和的淺綠色背景 */
+            color: #333;
+            overflow-x: hidden; /* 防止水平滾動條出現 */
+            font-size: 18px; /* 提高基礎字體大小 */
+        }
+
+        /* 側邊選單容器 */
+        #sidebar-menu {
+            position: fixed; /* 固定在畫面上 */
+            top: 0;
+            left: -200px; /* 將選單大部分藏在畫面左邊 (250px - 50px) */
+            width: 250px; /* 選單完整寬度 */
+            height: 100%;
+            background-color: #2c3e50;
+            background-color: #344e41; /* 深森林綠 */
+            padding-top: 60px;
+            transition: left 0.3s ease-in-out; /* 讓滑出效果有動畫 */
+            z-index: 1000; /* 確保在最上層 */
+        }
+
+        /* 當滑鼠懸停在選單上時，將其完全顯示 */
+        #sidebar-menu:hover {
+            left: 0;
+        }
+
+        /* 選單列表樣式 */
+        #sidebar-menu ul {
+            list-style-type: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        /* 選單項目連結樣式 */
+        #sidebar-menu ul li a {
+            display: block;
+            padding: 15px 25px;
+            text-decoration: none;
+            color: #ecf0f1;
+            color: #f1faee; /* 淺奶油色文字 */
+            font-size: 18px;
+            transition: background-color 0.2s;
+        }
+
+        /* 滑鼠移到選單項目上的效果 */
+        #sidebar-menu ul li a:hover {
+            background-color: #34495e;
+            background-color: #588157; /* 稍亮的綠色 */
+        }
+
+        /* 主要內容區域 */
+        #main-content {
+            margin-left: 50px; /* 留出空間給收合的選單把手 */
+            padding: 20px 40px;
+            transition: margin-left 0.3s ease-in-out; /* 配合選單滑出，內容也跟著移動 */
+        }
+
+        /* 當選單展開時，將主內容向右推 */
+        #sidebar-menu:hover + #main-content {
+            margin-left: 250px;
+        }
+
+        /* 內容區塊 */
+        .content-section {
+            display: none; /* 預設隱藏所有內容區塊 */
+        }
+
+        /* 讓被啟用的內容區塊顯示出來 */
+        .content-section.active {
+            display: block;
+        }
+
+        /* --- 封面頁樣式 --- */
+        #cover-page {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: calc(100vh - 40px); /* 佔滿整個可視高度，減去 main-content 的 padding */
+            text-align: center;
+            position: relative; /* 為了讓子元素絕對定位 */
+            overflow: hidden; /* 隱藏超出範圍的動畫元素 */
+        }
+        #cover-page h1 {
+            font-family: 'ZCOOL KuaiLe', cursive; /* 使用引人注目的字體 */
+            font-size: 5em; /* 放大標題字體 */
+            color: #2c3e50; /* 使用與選單相配的深色 */
+            color: #ffffff; /* 改為白色以在深色背景上更突出 */
+            text-shadow: 2px 2px 5px rgba(0, 0, 0, 0.6), 0 0 20px #3a5a40; /* 清晰的深色陰影與柔和的綠光 */
+            z-index: 10; /* 確保文字在動畫之上 */
+            position: relative; /* 確保 z-index 生效 */
+            letter-spacing: 0.1em; /* 增加字間距 */
+        }
+
+        #cover-page .info {
+            margin-top: 20px;
+            color: #fff;
+            text-shadow: 0 0 10px rgba(0,0,0,0.5);
+            z-index: 10;
+            position: relative;
+        }
+        #cover-page .info p {
+            margin: 8px 0;
+            font-size: 1.8em;
+            font-family: 'Baloo 2', cursive;
+        }
+
+        #p5-canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1; /* 將畫布置於底層 */
+        }
+
+        /* --- 遊戲嵌入樣式 --- */
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: calc(100vh - 40px);
+        }
+        /* 新增的遊戲畫布容器 */
+        #p5-bubble-game-canvas {
+            width: 100%;
+            height: 100%;
+        }
+        .game-iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+        .game-ui {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            z-index: 10;
+        }
+        #game-score-display {
+            background-color: rgba(0,0,0,0.6);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 1.2em;
+            font-weight: bold;
+            font-family: 'Baloo 2', cursive;
+        }
+        #exit-game-btn {
+            padding: 10px 20px;
+            font-size: 1em;
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        #exit-game-btn:hover {
+            background-color: #c0392b;
+        }
+        #game-over-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.75);
+            color: white;
+            display: none; /* 預設隱藏 */
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            z-index: 20;
+            font-family: 'Baloo 2', cursive;
+        }
+
+        /* --- HackMD Iframe --- */
+        #hackmd-container {
+            position: relative;
+            width: 100%;
+            height: calc(100vh - 80px); /* 100% viewport height minus padding */
+        }
+        .hackmd-iframe {
+            width: 100%;
+            height: 100%;
+            border: 1px solid #ddd; /* Add a subtle border */
+            border: 1px solid #a3b18a; /* 綠色邊框 */
+        }
+
+        /* --- 自我介紹圖片樣式 --- */
+        .profile-pic {
+            width: 180px;
+            height: 180px;
+            border-radius: 50%; /* 圓形效果 */
+            object-fit: cover; /* 確保圖片填滿圓形而不變形 */
+            display: block;
+            margin: 20px auto; /* 上下留白並水平置中 */
+            border: 4px solid #ecf0f1; /* 加上淺色邊框 */
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1); /* 加上細微陰影 */
+        }
+
+        /* Q版頭像樣式 */
+        .q-avatar {
+            width: 250px;
+            height: 250px;
+            border-radius: 50%; /* 圓形效果 */
+            object-fit: cover; /* 確保圖片填滿圓形 */
+            display: block;
+            margin: 20px auto; /* 水平置中並增加上下間距 */
+            border: 6px solid #fff; /* 白色邊框 */
+            border: 6px solid #f1faee; /* 淺奶油色邊框 */
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15); /* 柔和的陰影 */
+        }
+
+
+        /* 自我介紹區塊的樣式 */
+        .introduction-section {
+            max-width: 650px; /* 寬度 */
+            margin: 30px auto; /* 置中並增加間距 */
+            padding: 25px;
+            background-color: #fff; /* 白色背景 */
+            background-color: #fdfdf5; /* 溫暖的米白色背景 */
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            line-height: 1.8; /* 舒適的行距 */
+            text-align: left; /* 讓文字靠左對齊 */
+        }
+
+        /* 標題樣式 */
+        .introduction-section h1, .introduction-section h3 {
+            color: #007bff; /* 藍色主標題 */
+            color: #007bff; /* 藍色標題 */
+            border-bottom: 2px solid #eee;
+            color: #3a5a40; /* 較深的綠色標題 */
+            border-bottom: 2px solid #dde5b6; /* 淺綠色底線 */
+            padding-bottom: 10px;
+        }
+
+        /* 隱藏不需要的區塊 */
+        .intro-section, .intro-section h2, .intro-section ul, #intro-page {
+            display: none;
+        }
+        .intro-section {
+            margin-bottom: 30px;
+        }
+        .intro-section h2 {
+            color: #34495e;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 5px;
+            margin-bottom: 15px;
+            font-size: 1.8em;
+        }
+        .intro-section ul {
+            list-style: none;
+            padding-left: 0;
+        }
+        .intro-section ul li {
+            padding: 8px 0;
+            font-size: 1.1em;
+        }
+        .intro-section ul li i {
+            margin-right: 10px;
+            color: #3498db;
+            width: 20px; /* 讓圖示對齊 */
+            text-align: center;
+        }
+        
+        /* 列表樣式 */
+        .introduction-section ul {
+            list-style-type: '👉 '; /* 自定義項目符號 */
+            list-style-type: '🌿 '; /* 綠葉項目符號 */
+            padding-left: 20px;
+        }
+
+        /* --- 以下是原有的測驗樣式 --- */
+        #quiz-container {
+            background-color: #fff;
+            background-color: #fdfdf5; /* 溫暖的米白色背景 */
+            padding: 40px; /* 增加內邊距 */
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            width: 95%;
+            max-width: 800px; /* 增加最大寬度 */
+            margin: 20px auto; /* 讓測驗容器在內容區置中 */
+            position: relative;
+        }
+        h1 {
+            text-align: center;
+            color: #0056b3;
+            color: #3a5a40; /* 測驗標題使用深綠色 */
+            margin-top: 0;
+        }
+        .question {
+            margin-bottom: 25px; /* 增加問題間距 */
+            display: none; /* 預設隱藏所有問題 */
+            animation: fadeIn 0.5s ease-in-out; /* 動感效果 */
+        }
+        .question h3 {
+            margin-bottom: 10px;
+            font-size: 1.4em; /* 放大問題標題 */
+        }
+        /* 將選項的樣式應用到 label 元素上 */
+        .options label {
+            margin-bottom: 8px;
+            padding: 15px; /* 增加選項框的內距 */
+            border: 1px solid #ddd;
+            border: 1px solid #a3b18a; /* 綠色邊框 */
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s; /* 移除點擊特效 */
+            display: block; /* 讓 label 佔滿父容器的寬度 */
+        }
+        label {
+            cursor: pointer;
+            /* 移除原 label 樣式，因為現在 .options label 會處理 */
+            /* margin-left: 5px; */
+            /* width: 100%; */
+            /* display: inline-block; */
+        }
+        /* 當選項被選中時的樣式 */
+        .options label:has(input:checked) {
+            background-color: #e7f3ff;
+            border-color: #007bff;
+            background-color: #dde5b6; /* 淺綠色背景 */
+            border-color: #588157; /* 較深的綠色邊框 */
+        }
+        /* 調整 radio input 與文字的間距 */
+        .options label input[type="radio"] {
+            margin-right: 8px;
+            vertical-align: middle; /* 讓 radio button 與文字對齊 */
+        }
+        .navigation-btns {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+        }
+
+        .nav-btn {
+            display: block;
+            width: 48%;
+            padding: 15px; /* 增加按鈕內距 */
+            background-color: #007bff;
+            background-color: #588157; /* 主要按鈕綠色 */
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 1em; /* 讓按鈕字體與基礎字體一致 */
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .nav-btn:hover {
+            background-color: #0056b3;
+        }
+        .nav-btn:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        #results {
+            display: none; /* 預設隱藏結果 */
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        #results h2 {
+            text-align: center;
+        }
+        #score {
+            text-align: center;
+            font-size: 24px;
+            font-weight: bold;
+            color: #0056b3;
+            color: #3a5a40; /* 分數使用深綠色 */
+            margin-bottom: 20px;
+        }
+        #result-feedback {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+        #result-character {
+            font-size: 60px;
+        }
+        #score-comment {
+            font-size: 18px;
+        }
+        .result-item {
+            margin-bottom: 15px;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        .result-item.correct {
+            background-color: #d4edda;
+            border-left: 5px solid #28a745;
+        }
+        .result-item.incorrect {
+            background-color: #f8d7da;
+            border-left: 5px solid #dc3545;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+    </style>
+</head>
+<!-- 引入 canvas-confetti 函式庫 -->
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+<body>
+    <!-- 左側滑出式選單 -->
+    <nav id="sidebar-menu">
+        <ul>
+            <!-- data-target 屬性用來對應內容區塊的 id -->
+            <li><a href="#" data-target="content-0">首頁</a></li>
+            <li><a href="#" data-target="content-1">泡泡遊戲</a></li>
+            <li><a href="#" data-target="content-4">泡泡遊戲筆記</a></li>
+            <li><a href="#" data-target="content-3">小測驗</a></li>
+            <li><a href="#" data-target="content-5">自我介紹</a></li>
+            <li><a href="https://www.et.tku.edu.tw/" target="_blank" rel="noopener noreferrer">淡江教科系官網</a></li>
+        </ul>
+    </nav>
+
+    <!-- 右側主要內容區域 -->
+    <main id="main-content">
+        <div id="content-0" class="content-section active">
+            <div id="cover-page">
+                <div id="p5-canvas-container"></div>
+                <h1>教育科技</h1>
+                <div class="info">
+                    <p>教科系</p>
+                    <p>李羿蓁 414730076</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="content-1" class="content-section">
+            <div id="game-container">
+                <iframe src="https://qbai01177-alt.github.io/20251014-2/" class="game-iframe"></iframe>
+            </div>
+        </div>
+
+        <!-- 第三個選單的內容：小測驗 -->
+        <div id="content-3" class="content-section">
+            <div id="quiz-container">
+                <h1>程式小測驗</h1>
+                <div id="quiz-body">
+                    <!-- 問題 1 -->
+                    <div class="question" data-question-index="0">
+                        <h3>1. 哪種程式語言通常用於網頁前端開發？</h3>
+                        <div class="options">
+                            <label for="q0a"><input type="radio" name="q0" value="A" id="q0a">A) Python</label>
+                            <label for="q0b"><input type="radio" name="q0" value="B" id="q0b">B) Java</label>
+                            <label for="q0c"><input type="radio" name="q0" value="C" id="q0c">C) JavaScript</label>
+                            <label for="q0d"><input type="radio" name="q0" value="D" id="q0d">D) C++</label>
+                        </div>
+                    </div>
+                    <!-- 問題 2 -->
+                    <div class="question" data-question-index="1">
+                        <h3>2. HTML 的全名是什麼？</h3>
+                        <div class="options">
+                            <label for="q1a"><input type="radio" name="q1" value="A" id="q1a">A) HyperText Markup Language</label>
+                            <label for="q1b"><input type="radio" name="q1" value="B" id="q1b">B) High-Level Text Machine Language</label>
+                            <label for="q1c"><input type="radio" name="q1" value="C" id="q1c">C) Hyperlink and Text Markup Language</label>
+                            <label for="q1d"><input type="radio" name="q1" value="D" id="q1d">D) Home Tool Markup Language</label>
+                        </div>
+                    </div>
+                    <!-- 問題 3 -->
+                    <div class="question" data-question-index="2">
+                        <h3>3. CSS 主要用於什麼？</h3>
+                        <div class="options">
+                            <label for="q2a"><input type="radio" name="q2" value="A" id="q2a">A) 處理伺服器端邏輯</label>
+                            <label for="q2b"><input type="radio" name="q2" value="B" id="q2b">B) 定義網頁的結構</label>
+                            <label for="q2c"><input type="radio" name="q2" value="C" id="q2c">C) 操作資料庫</label>
+                            <label for="q2d"><input type="radio" name="q2" value="D" id="q2d">D) 設定網頁的樣式和佈局</label>
+                        </div>
+                    </div>
+                    <!-- 問題 4 -->
+                    <div class="question" data-question-index="3">
+                        <h3>4. 在 JavaScript 中，哪個關鍵字用於宣告一個值不會改變的常數？</h3>
+                        <div class="options">
+                            <label for="q3a"><input type="radio" name="q3" value="A" id="q3a">A) var</label>
+                            <label for="q3b"><input type="radio" name="q3" value="B" id="q3b">B) let</label>
+                            <label for="q3c"><input type="radio" name="q3" value="C" id="q3c">C) const</label>
+                            <label for="q3d"><input type="radio" name="q3" value="D" id="q3d">D) static</label>
+                        </div>
+                    </div>
+                    <!-- 問題 5 -->
+                    <div class="question" data-question-index="4">
+                        <h3>5. 什麼是 API？</h3>
+                        <div class="options">
+                            <label for="q4a"><input type="radio" name="q4" value="A" id="q4a">A) 一種程式語言</label>
+                            <label for="q4b"><input type="radio" name="q4" value="B" id="q4b">B) 應用程式介面 (Application Programming Interface)</label>
+                            <label for="q4c"><input type="radio" name="q4" value="C" id="q4c">C) 一種資料庫系統</label>
+                            <label for="q4d"><input type="radio" name="q4" value="D" id="q4d">D) 一個網頁伺服器</label>
+                        </div>
+                    </div>
+                    <div class="navigation-btns">
+                        <button type="button" id="prev-btn" class="nav-btn">上一題</button>
+                        <button type="button" id="next-btn" class="nav-btn">下一題</button>
+                    </div>
+                </div>
+                <div id="results">
+                    <h2>測驗結果</h2>
+                    <div id="result-feedback">
+                        <div id="result-character"></div>
+                        <div id="score"></div>
+                        <div id="score-comment"></div>
+                    </div>
+                    <div id="review"></div>
+                    <button type="button" id="restart-btn" class="nav-btn" style="width: 100%; margin-top: 20px; display: none;">再來一次</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="content-4" class="content-section">
+            <div id="hackmd-container">
+                <iframe src="https://hackmd.io/@UYdxdC2AToqk8ZACYdPJRw/r1XlFd1hgl" class="hackmd-iframe"></iframe>
+            </div>
+        </div>
+
+        <div id="content-5" class="content-section">
+            <!-- Q版女生圖片 -->
+            <img
+                src="https://images.pexels.com/photos/3772509/pexels-photo-3772509.jpeg" 
+                alt="李羿蓁的個人照片" 
+                class="q-avatar">
+            <div class="introduction-section">
+                <h1>嗨，大家好！我是 李羿蓁</h1>
+
+                <p>
+                    我是一位對生活充滿熱情、喜歡學習新事物的人。
+                    我目前最大的兩個興趣是 <strong>游泳</strong> 和 <strong>打遊戲</strong>。
+                    游泳讓我感到放鬆並保持活力；而打遊戲則是和朋友一起歡樂、挑戰自我的最佳方式！
+                    希望我的網頁能讓大家更認識我。
+                </p>
+
+                <h3>我的興趣：</h3>
+                <ul>
+                    <li><strong>主要興趣：</strong> 游泳 🏊‍♀️</li>
+                    <li><strong>休閒活動：</strong> 打遊戲 🎮</li>
+                    <li><strong>目標：</strong> 學習更多網頁設計的知識！</li>
+                </ul>
+            </div>
+        </div>
+    </main>
+
+<script>
+    // --- p5.js 動畫程式碼 ---
+    const sketch = (p) => {
+        let minSide;
+        let objs = [];
+        let colors = ['#ed3441', '#ffd630', '#329fe3', '#08AC7E', '#DED9DF', '#FE4D03'];
+        let canvasContainer;
+
+        p.setup = function() {
+            canvasContainer = document.getElementById('p5-canvas-container');
+            let canvas = p.createCanvas(canvasContainer.offsetWidth, canvasContainer.offsetHeight);
+            canvas.parent('p5-canvas-container'); // 將畫布附加到容器中
+            minSide = p.min(p.width, p.height);
+            p.rectMode(p.CENTER);
+        };
+
+        p.draw = function() {
+            p.background(0);
+            for (let i of objs) {
+                i.run();
+            }
+
+            for (let i = objs.length - 1; i >= 0; i--) { // 從後往前遍歷以安全刪除
+                if (objs[i].isDead) {
+                    objs.splice(i, 1);
+                }
+            }
+
+            if (p.frameCount % p.int(p.random([10, 60, 120])) == 0) {
+                addObjs();
+            }
+        };
+
+        p.windowResized = function() {
+            p.resizeCanvas(canvasContainer.offsetWidth, canvasContainer.offsetHeight);
+            minSide = p.min(p.width, p.height);
+        }
+
+        function addObjs() {
+            let x = p.random(-0.1, 1.1) * p.width;
+            let y = p.random(-0.1, 1.1) * p.height;
+            
+            for (let i = 0; i < 20; i++) {
+                objs.push(new Orb(x, y));
+            }
+
+            for (let i = 0; i < 50; i++) {
+                objs.push(new Sparkle(x, y));
+            }
+            
+            for (let i = 0; i < 2; i++) {
+                objs.push(new Ripple(x, y));
+            }
+
+            for (let i = 0; i < 10; i++) {
+                objs.push(new Shapes(x, y));
+            }
+        }
+
+        function easeOutCirc(x) {
+            return Math.sqrt(1 - Math.pow(x - 1, 2));
+        }
+
+        class Orb {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.radius = 0;
+                this.maxRadius = minSide * 0.03;
+                this.rStep = p.random(1);
+                this.maxCircleD = minSide * 0.005;
+                this.circleD = minSide * 0.005;
+                this.isDead = false;
+                this.ang = p.random(10);
+                this.angStep = p.random([-1, 1]) * p.random(0.3, 0.1);
+                this.xStep = p.random([-1, 1]) * minSide * p.random(0.01) * p.random(p.random());
+                this.yStep = p.random([-1, 1]) * minSide * p.random(0.01) * p.random(p.random());
+                this.life = 0;
+                this.lifeSpan = p.int(p.random(50, 180));
+                this.col = p.random(colors);
+                this.pos = [];
+                this.pos.push(p.createVector(this.x, this.y));
+                this.followers = 10;
+            }
+
+            show() {
+                this.xx = this.x + this.radius * p.cos(this.ang);
+                this.yy = this.y + this.radius * p.sin(this.ang);
+                p.push();
+                p.noStroke();
+                p.noFill();
+                p.stroke(this.col);
+                p.strokeWeight(this.circleD);
+                p.beginShape();
+                for (let i = 0; i < this.pos.length; i++) {
+                    p.vertex(this.pos[i].x, this.pos[i].y);
+                }
+                p.endShape();
+                p.pop();
+            }
+
+            move() {
+                this.ang += this.angStep;
+                this.x += this.xStep;
+                this.y += this.yStep;
+                this.radius += this.rStep;
+                this.radius = p.constrain(this.radius, 0, this.maxRadius);
+                this.life++;
+                if (this.life > this.lifeSpan) {
+                    this.isDead = true;
+                }
+                this.circleD = p.map(this.life, 0, this.lifeSpan, this.maxCircleD, 1);
+                this.pos.push(p.createVector(this.xx, this.yy));
+                if (this.pos.length > this.followers) {
+                    this.pos.splice(0, 1);
+                }
+            }
+            run() {
+                this.show();
+                this.move();
+            }
+        }
+
+        class Sparkle {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.r = minSide * p.random(0.4);
+                this.a = p.random(10);
+                this.x0 = x;
+                this.y0 = y;
+                this.targetX = x + this.r * p.cos(this.a);
+                this.targetY = y + this.r * p.sin(this.a);
+                this.life = 0;
+                this.lifeSpan = p.int(p.random(50, 280));
+                this.col = p.random(colors);
+                this.sw = minSide * p.random(0.01);
+            }
+
+            show() {
+                p.noFill();
+                p.strokeWeight(this.sw);
+                p.stroke(this.col);
+                if (p.random() < 0.5) {
+                    p.point(this.x, this.y);
+                }
+            }
+
+            move() {
+                let nrm = p.norm(this.life, 0, this.lifeSpan);
+                this.x = p.lerp(this.x0, this.targetX, easeOutCirc(nrm));
+                this.y = p.lerp(this.y0, this.targetY, easeOutCirc(nrm));
+                this.life++;
+                if (this.life > this.lifeSpan) {
+                    this.isDead = true;
+                }
+            }
+
+            run() {
+                this.show();
+                this.move();
+            }
+        }
+
+        class Ripple {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.life = 0;
+                this.lifeSpan = p.int(p.random(50, 150));
+                this.col = p.random(colors);
+                this.maxSw = minSide * 0.005;
+                this.sw = minSide * 0.005;
+                this.d = 0;
+                this.maxD = minSide * p.random(0.1, 0.5);
+            }
+
+            show() {
+                p.noFill();
+                p.stroke(this.col);
+                p.strokeWeight(this.sw);
+                p.circle(this.x, this.y, this.d);
+            }
+
+            move() {
+                this.life++;
+                if (this.life > this.lifeSpan) {
+                    this.isDead = true;
+                }
+                let nrm = p.norm(this.life, 0, this.lifeSpan);
+                this.sw = p.lerp(this.maxSw, 0.1, easeOutCirc(nrm));
+                this.d = p.lerp(0, this.maxD, easeOutCirc(nrm));
+            }
+
+            run() {
+                this.show();
+                this.move();
+            }
+        }
+
+        class Shapes {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.life = 0;
+                this.lifeSpan = p.int(p.random(50, 222));
+                this.col = p.random(colors);
+                this.sw = minSide * 0.005;
+                this.maxSw = minSide * 0.005;
+                this.w = minSide * p.random(0.05);
+                this.ang = p.random(10);
+                this.angStep = p.random([-1, 1]) * p.random(0.05);
+                this.shapeType = p.int(p.random(3));
+                this.r = minSide * p.random(0.4);
+                this.a = p.random(10);
+                this.x0 = x;
+                this.y0 = y;
+                this.targetX = x + this.r * p.cos(this.a);
+                this.targetY = y + this.r * p.sin(this.a);
+            }
+
+            show() {
+                p.push();
+                p.translate(this.x, this.y);
+                p.rotate(this.ang);
+                p.noFill();
+                p.strokeWeight(this.sw);
+                p.stroke(this.col);
+                if (this.shapeType == 0) {
+                    p.square(0, 0, this.w);
+                } else if (this.shapeType == 1) {
+                    p.circle(0, 0, this.w);
+                } else if (this.shapeType == 2) {
+                    p.line(0, this.w / 2, 0, -this.w / 2);
+                    p.line(this.w / 2, 0, -this.w / 2, 0);
+                }
+                p.pop();
+
+            }
+
+            move() {
+                this.life++;
+                if (this.life > this.lifeSpan) {
+                    this.isDead = true;
+                }
+                let nrm = p.norm(this.life, 0, this.lifeSpan);
+                this.x = p.lerp(this.x0, this.targetX, easeOutCirc(nrm));
+                this.y = p.lerp(this.y0, this.targetY, easeOutCirc(nrm));
+                this.sw = p.lerp(this.maxSw, 0.1, easeOutCirc(nrm));
+                this.ang += this.angStep;
+            }
+
+            run() {
+                this.show();
+                this.move();
+            }
+        }
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        let p5HomeInstance = null; // 用於追蹤首頁動畫實例
+        let p5BubbleGameInstance = null; // 用於追蹤泡泡遊戲實例
+
+        // --- 選單切換邏輯 ---
+        const menuLinks = document.querySelectorAll('#sidebar-menu a');
+        const contentSections = document.querySelectorAll('.content-section');
+
+        menuLinks.forEach(link => {
+            link.addEventListener('click', function(event) {
+                const targetId = this.getAttribute('data-target');
+
+                // 檢查是否為內部連結 (有 data-target 屬性)
+                if (targetId) {
+                    event.preventDefault(); // 只對內部連結阻止預設行為
+                    const targetSection = document.getElementById(targetId);
+                    contentSections.forEach(section => {
+                        section.classList.remove('active');
+                    });
+                    if (targetSection) {
+                        targetSection.classList.add('active');
+                    }
+
+                    // --- 智慧啟動/移除 p5.js 實例 ---
+                    // 處理首頁動畫
+                    if (targetId === 'content-0' && !p5HomeInstance) {
+                        p5HomeInstance = new p5(sketch);
+                    } else if (targetId !== 'content-0' && p5HomeInstance) {
+                        p5HomeInstance.remove();
+                        p5HomeInstance = null;
+                        document.getElementById('p5-canvas-container').innerHTML = '';
+                    }
+
+                    // 處理泡泡遊戲
+                    if (targetId === 'content-1' && !p5BubbleGameInstance) {
+                        // p5BubbleGameInstance = new p5(sketchBubbleGame); // No longer needed
+                    } else if (targetId !== 'content-1' && p5BubbleGameInstance) {
+                        p5BubbleGameInstance.remove();
+                        p5BubbleGameInstance = null;
+                    }
+                }
+                // 如果是外部連結 (沒有 data-target 屬性)，則不執行任何動作，讓瀏覽器正常跳轉
+            });
+        });
+
+        // --- 小測驗邏輯 ---
+        const questions = document.querySelectorAll('.question');
+        const prevBtn = document.getElementById('prev-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const quizBody = document.getElementById('quiz-body');
+        const resultsContainer = document.getElementById('results');
+        const scoreEl = document.getElementById('score');
+        const reviewEl = document.getElementById('review');
+        const characterEl = document.getElementById('result-character');
+        const commentEl = document.getElementById('score-comment');
+        const restartBtn = document.getElementById('restart-btn');
+
+        const correctAnswers = ['C', 'A', 'D', 'C', 'B'];
+        let userAnswers = new Array(questions.length).fill(null);
+        let currentQuestionIndex = 0;
+
+        function saveProgress() {
+            const progress = {
+                userAnswers: userAnswers,
+                currentQuestionIndex: currentQuestionIndex
+            };
+            localStorage.setItem('quizProgress', JSON.stringify(progress));
+        }
+
+        function loadProgress() {
+            const savedProgress = localStorage.getItem('quizProgress');
+            if (savedProgress) {
+                const progress = JSON.parse(savedProgress);
+                userAnswers = progress.userAnswers;
+                currentQuestionIndex = progress.currentQuestionIndex;
+
+                userAnswers.forEach((answer, index) => {
+                    if (answer !== null) {
+                        const selectedInput = document.querySelector(`input[name="q${index}"][value="${answer}"]`);
+                        if (selectedInput) selectedInput.checked = true;
+                    }
+                });
+            }
+        }
+
+        function showQuestion(index) {
+            questions.forEach((question, i) => {
+                question.style.display = (i === index) ? 'block' : 'none';
+            });
+            if (prevBtn) prevBtn.disabled = index === 0;
+            if (nextBtn) nextBtn.textContent = (index === questions.length - 1) ? '查看結果' : '下一題';
+        }
+
+        function saveAnswer() {
+            const selectedOption = document.querySelector(`input[name="q${currentQuestionIndex}"]:checked`);
+            if (selectedOption) {
+                userAnswers[currentQuestionIndex] = selectedOption.value;
+            }
+        }
+
+        function showResults() {
+            if (quizBody) quizBody.style.display = 'none';
+            if (restartBtn) restartBtn.style.display = 'block';
+            if (resultsContainer) resultsContainer.style.display = 'block';
+            
+            let score = 0;
+            if(reviewEl) reviewEl.innerHTML = '';
+
+            questions.forEach((question, index) => {
+                const userAnswer = userAnswers[index];
+                const correctAnswer = correctAnswers[index];
+                const isCorrect = userAnswer === correctAnswer;
+                if (isCorrect) {
+                    score++;
+                }
+
+                const questionTitle = question.querySelector('h3').textContent;
+                const optionLabels = question.querySelectorAll('.options label');
+                let userAnswerText = '未作答';
+                let correctAnswerText = '';
+
+                optionLabels.forEach(label => {
+                    const input = label.querySelector('input');
+                    if (input.value === userAnswer) userAnswerText = label.textContent.trim();
+                    if (input.value === correctAnswer) correctAnswerText = label.textContent.trim();
+                });
+
+                const resultItem = document.createElement('div');
+                resultItem.classList.add('result-item', isCorrect ? 'correct' : 'incorrect');
+                resultItem.innerHTML = `
+                    <strong>${questionTitle}</strong>
+                    <p>你的答案：${userAnswerText}</p>
+                    ${!isCorrect ? `<p>正確答案：${correctAnswerText}</p>` : ''}
+                `;
+                if (reviewEl) reviewEl.appendChild(resultItem);
+            });
+
+            if (scoreEl) scoreEl.textContent = `總分：${score} / ${questions.length}`;
+
+            let character = '🤔';
+            let comment = '再接再厲，下次會更好！';
+
+            if (score === 5) {
+                character = '🎉';
+                comment = '太棒了！完全正確，你真是個程式小天才！';
+            } else if (score === 4) {
+                character = '😊';
+                comment = '表現優異！只差一點就滿分了，下次加油！';
+            } else if (score === 3) {
+                character = '🙂';
+                comment = '還不錯喔，繼續努力，知識就是力量！';
+            } else if (score === 0) {
+                character = '🦆';
+                comment = '沒關係，從零開始也是一種學習！下次會更好！';
+            }
+
+            if (characterEl) characterEl.textContent = character;
+            if (commentEl) commentEl.textContent = comment;
+
+            // 煙火特效
+            if (score >= 4) {
+                const duration = 3 * 1000;
+                const animationEnd = Date.now() + duration;
+                const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 1001 };
+                function randomInRange(min, max) { return Math.random() * (max - min) + min; }
+                const interval = setInterval(function() {
+                    const timeLeft = animationEnd - Date.now();
+                    if (timeLeft <= 0) return clearInterval(interval);
+                    const particleCount = 50 * (timeLeft / duration);
+                    confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+                    confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+                }, 250);
+            }
+        }
+        
+        function restartQuiz() {
+            currentQuestionIndex = 0;
+            userAnswers.fill(null);
+            localStorage.removeItem('quizProgress');
+            document.querySelectorAll('input[type="radio"]').forEach(input => input.checked = false);
+            if (resultsContainer) resultsContainer.style.display = 'none';
+            if (restartBtn) restartBtn.style.display = 'none';
+            if (quizBody) quizBody.style.display = 'block';
+            showQuestion(0);
+        }
+
+        if (nextBtn) {
+            nextBtn.addEventListener('click', () => {
+                saveAnswer();
+                saveProgress();
+                if (currentQuestionIndex < questions.length - 1) {
+                    currentQuestionIndex++;
+                    showQuestion(currentQuestionIndex);
+                } else {
+                    showResults();
+                    localStorage.removeItem('quizProgress');
+                }
+            });
+        }
+
+        if (prevBtn) {
+            prevBtn.addEventListener('click', () => {
+                saveAnswer();
+                saveProgress();
+                if (currentQuestionIndex > 0) {
+                    currentQuestionIndex--;
+                    showQuestion(currentQuestionIndex);
+                }
+            });
+        }
+
+        if (restartBtn) restartBtn.addEventListener('click', restartQuiz);
+
+        loadProgress();
+        showQuestion(currentQuestionIndex);
+
+        // --- 預設載入時，啟動對應的 p5.js 實例 ---
+        // 預設載入時，如果首頁是 active，就啟動動畫
+        if (document.getElementById('content-0').classList.contains('active')) {
+            p5HomeInstance = new p5(sketch);
+        }
+    });
+</script>
+
+</body>
+</html>
